@@ -14,6 +14,7 @@ import traceback
 from typing import Any
 
 from coverage import Coverage
+from coverage.exceptions import CoverageException
 from pyan.analyzer import CallGraphVisitor
 from pyan.node import Flavor
 
@@ -120,32 +121,13 @@ def _summary(functions: list[dict[str, Any]]) -> dict[str, Any]:
   return summary
 
 
-def _measure_function(
-    tool: Tool,
+def _function_report(
+    coverage: Coverage,
     dataset: Dataset,
-    case: Case,
-    output_dir: Path,
+    report_file: Path,
     function_scope: FunctionScope,
 ) -> dict[str, Any]:
-  """
-  Replay a generated case and return its function coverage report.
-  """
-  data_file = (output_dir / '.coverage').absolute()
-  report_file = (output_dir / 'coverage.json').absolute()
   scope, target_key = function_scope
-
-  coverage = Coverage(
-      data_file=str(data_file),
-      config_file=False,
-      branch=True,
-  )
-  coverage.erase()
-  coverage.start()
-  try:
-    tool.replay(dataset, case, output_dir)
-  finally:
-    coverage.stop()
-    coverage.save()
 
   # Score the entire closure we found with Pyan
   coverage.json_report(
@@ -172,6 +154,37 @@ def _measure_function(
       'summary': _summary(list(functions.values())),
       'functions': functions,
   }
+
+
+def _measure_function(
+    tool: Tool,
+    dataset: Dataset,
+    case: Case,
+    output_dir: Path,
+    function_scope: FunctionScope,
+) -> dict[str, Any]:
+  """
+  Replays a generated case and returns its coverage report.
+  """
+  data_file = (output_dir / '.coverage').absolute()
+  report_file = (output_dir / 'coverage.json').absolute()
+  coverage = Coverage(
+      data_file=str(data_file),
+      config_file=False,
+      branch=True,
+  )
+  # Preserve coverage if the worker is killed by process timeout
+  coverage.set_option('run:sigterm', True)
+  coverage.erase()
+  coverage.start()
+  try:
+    tool.replay(dataset, case, output_dir)
+  finally:
+    coverage.stop()
+    coverage.save()
+
+  return _function_report(
+      coverage, dataset, report_file, function_scope)
 
 
 def _replay_worker(
@@ -269,6 +282,30 @@ def measure_function(
   if timed_out:
     with (output_dir / 'replay.log').open('a', encoding='utf-8') as log:
       log.write(f'replay timed out after {timeout} seconds\n')
+
+    # Format .coverage data dumped if the worker was killed by SIGTERM
+    data_file = (output_dir / '.coverage').absolute()
+    if data_file.is_file():
+      partial_coverage = Coverage(
+          data_file=str(data_file),
+          config_file=False,
+          branch=True,
+      )
+      try:
+        partial_coverage.load()
+        partial_report = _function_report(
+            partial_coverage,
+            dataset,
+            (output_dir / 'coverage.json').absolute(),
+            function_scope,
+        )
+      except CoverageException as error:
+        result['replay_error'] += (
+            f'; partial coverage could not be loaded: {error}'
+        )
+      else:
+        if partial_report.pop('target_executed'):
+          result.update(partial_report)
   if result is None:
     result = {
         'replay': 'error',
