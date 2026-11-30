@@ -316,7 +316,7 @@ class PyCT(KeywordInputTool):
     shutil.rmtree(stats_dir, ignore_errors=True)
     shutil.rmtree(saved_stats, ignore_errors=True)
     try:
-      self._run(
+      result = self._run(
           (
               str(self.python), str(self.script),
               case.module, '{}',
@@ -336,6 +336,21 @@ class PyCT(KeywordInputTool):
 
     if not saved_stats.exists():
       raise FileNotFoundError(stats_dir)
+
+    # PyCT reports a -1 for exploration failure instead of throwing
+    iteration_lines = [
+        line
+        for line in result.stdout.splitlines()
+        if line.startswith('Total iterations:')
+    ]
+    if len(iteration_lines) != 1:
+      raise RuntimeError('PyCT did not report its iteration count')
+    try:
+      iterations = int(iteration_lines[0].partition(':')[2])
+    except ValueError as error:
+      raise RuntimeError('PyCT reported an invalid iteration count') from error
+    if iterations < 0:
+      raise RuntimeError('PyCT exploration failed internally')
 
 
 @dataclass(frozen=True)
