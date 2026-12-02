@@ -30,7 +30,7 @@ def get_engine() -> "ConcolicEngine":
   return engine
 
 
-def record_path(x: SymbolicValue) -> None:
+def record_path(x: SymbolicValue, prioritize: Optional[bool]=None) -> None:
   """
   Record a new path to the path condition.
   The negation is taken and is solved for by the SMT solver.
@@ -38,7 +38,10 @@ def record_path(x: SymbolicValue) -> None:
   """
   global engine
   assert engine
-  return engine.record_path(x)
+  if prioritize is not None:
+    return engine.record_path(x, prioritize)
+  else:
+    return engine.record_path(x)
 
 
 def make_assertion(x: SymbolicValue) -> None:

@@ -43,13 +43,13 @@ def intercept_range(*args) -> Union[range, util.RangeIterator]:
   # For example, "range(0, x)" will record the path "0 >= x".
   # If false, the loop executes at least once. If true, the loop doesn't execute
   if old_len(args) == 1 and isinstance(args[0], SymbolicValue) and args[0].typ() is int:
-    globals.globals.record_path(0 >= args[0])
+    globals.globals.record_path(0 >= args[0], True)
   elif old_len(args) > 1 and isinstance(args[0], SymbolicValue) and args[0].typ() is int:
-    globals.globals.record_path(args[0] >= args[1])
+    globals.globals.record_path(args[0] >= args[1], True)
   elif old_len(args) > 1 and isinstance(args[1], SymbolicValue) and args[1].typ() is int:
-    globals.globals.record_path(args[0] >= args[1])
+    globals.globals.record_path(args[0] >= args[1], True)
   elif old_len(args) > 2 and isinstance(args[2], SymbolicValue) and args[2].typ() is int:
-    globals.globals.record_path(args[0] + args[2] > args[1])
+    globals.globals.record_path(args[0] + args[2] > args[1], True)
 
   # The starting value is usually a symbolic iterator so that we can peer into the body of the loop
   # The only time the starting value is not an iterator is if the only symbolic value received into the "range"
@@ -109,7 +109,7 @@ def intercept_if(lineno: int, colno: int, condition: Union[SymbolicValue, bool])
   logging.debug(condition)
   key = lineno, colno
   if isinstance(condition, SymbolicValue):
-    globals.globals.record_path(condition)
+    globals.globals.record_path(condition, True)
     taken = bool(condition.v)
     util.mark_taken(key, taken)
     logging.debug(taken)
@@ -142,7 +142,7 @@ def intercept_while(lineno: int, colno: int, condition: Union[SymbolicValue, boo
   """
   key = lineno, colno
   if isinstance(condition, SymbolicValue):
-    globals.globals.record_path(condition)
+    globals.globals.record_path(condition, True)
     taken = bool(condition.v)
     util.mark_taken(key, taken)
     return taken

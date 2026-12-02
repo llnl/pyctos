@@ -187,7 +187,7 @@ class ConcolicEngine:
 
     self.axioms = self.axioms._and(valu)
 
-  def record_path(self, v: Union[SymbolicValue, bool]) -> None:
+  def record_path(self, v: Union[SymbolicValue, bool], prioritize: bool=False) -> None:
     """
     Record a new path to the path condition.
     The negation is taken and is solved for by the SMT solver.
@@ -257,8 +257,15 @@ class ConcolicEngine:
           model.evaluate(formula), model)
         new_files[file_name] = newv
 
-      self.unexplored_inputs.append(
-        ConcolicFrame(other_path, self.params.bind(**new_params), new_globals, new_files))
+      frame = ConcolicFrame(other_path, self.params.bind(**new_params), new_globals, new_files)
+
+      # Unexplored inputs are popped from the back of the list
+      # If we prioritize this input, it goes to the back so it's explored first
+      # Otherwise it goes to the front of the list so it's explored last
+      if prioritize:
+        self.unexplored_inputs.append(frame)
+      else:
+        self.unexplored_inputs.insert(0, frame)
 
       reset_references()
 
