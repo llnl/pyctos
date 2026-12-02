@@ -489,6 +489,59 @@ def handle_multiply(sv: SymbolicValue, *args) -> SymbolicValue:
       raise NotImplementedError
 
 
+def require_integral(sv: SymbolicValue) -> SymbolicValue:
+  """
+  Requires that the SV is an integral type (branches if the input is Any).
+  """
+  if util.is_any(sv.get_formula()):
+    record_path(makeSymbolicValue(v=type(sv.get_value()) in (int, bool),
+                                  formula=smt.Or(
+        util.is_int(sv.get_formula()),
+        util.is_bool(sv.get_formula()))))
+  assert type(sv.get_value()) in (int, bool)
+  return util.narrow_from_any_t(sv, int)
+
+
+def handle_modulo(sv: SymbolicValue, op: Operations, other) -> SymbolicValue:
+  """
+  Handles the MOD and RMOD operations on symbolic values.
+  """
+  other = factories.lift_value(other)
+
+  # Get the right operand order and branch on integral types
+  lhs, rhs = (other, sv) if op == Operations.RMOD else (sv, other)
+  # TODO: eventually this should branch and maybe defer to float-theory-specific handlers
+  lhs = require_integral(lhs)
+  rhs = require_integral(rhs)
+
+  # Branch on nonzero mod
+  record_path(makeSymbolicValue(
+    v=rhs.get_value() != 0,
+    formula=rhs.get_formula() != smt.IntVal(0)))
+  if not rhs.get_value():
+    raise ZeroDivisionError
+
+  # Get the result formula
+  s_raw_res = lhs.get_formula() % rhs.get_formula()  # type: ignore
+
+  # Python mod behaves differently than smtlib for negative modulo
+  s_res = smt.If(smt.And(rhs.get_formula() < 0, s_raw_res != 0),  # type: ignore
+                 s_raw_res + rhs.get_formula(),
+                 s_raw_res)
+  return makeSymbolicValue(v=lhs.get_value() % rhs.get_value(),
+                           formula=util.lift_expr_to_any(s_res))  # type: ignore
+
+
+def handle_abs(sv: SymbolicValue) -> SymbolicValue:
+  """
+  Handles the ABS operation on a symbolic value.
+  """
+  sv = require_integral(sv)
+  formula = sv.get_formula()
+  return makeSymbolicValue(v=abs(sv.get_value()),
+                           formula=util.lift_expr_to_any(smt.If(formula >= 0, formula, -formula)))  # type: ignore
+
+
 def handle_regular_op(sv: SymbolicValue, op: Operations, *args, **kwargs) -> SymbolicValue:
   if isinstance(sv, SymbolicValue) and util.is_any(sv.get_formula()):
     record_path(makeSymbolicValue(v=type(sv.get_value()) is int or
@@ -696,6 +749,10 @@ def handle_arithmetic_op(sv: SymbolicValue, op: Operations, *args, **kwargs) -> 
   """
   if op == Operations.MUL:
     return handle_multiply(sv, *args)
+  elif op in (Operations.MOD, Operations.RMOD):
+    return handle_modulo(sv, op, *args)
+  elif op == Operations.ABS:
+    return handle_abs(sv)
   elif op == Operations.INT:
     return handle_int(sv)
   elif op == Operations.FLOAT:

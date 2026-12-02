@@ -280,6 +280,33 @@ class SymbolicValueImpl(SymbolicValue):
     else:
       return handle_op(self, Operations.RFLOORDIV, other)
 
+  def __mod__(self, other):
+    """
+    Implementation for `__mod__` operations on concolic objects.
+    """
+    if has_attr(self, "__mod__"):
+      return handle_overloaded_op(self, "__mod__", other)
+    else:
+      return handle_op(self, Operations.MOD, other)
+
+  def __rmod__(self, other):
+    """
+    Implementation for `__rmod__` operations on concolic objects.
+    """
+    if has_attr(self, "__rmod__"):
+      return handle_overloaded_op(self, "__rmod__", other)
+    else:
+      return handle_op(self, Operations.RMOD, other)
+
+  def __abs__(self):
+    """
+    Implementation for `__abs__` operations on concolic objects.
+    """
+    if has_attr(self, "__abs__"):
+      return handle_overloaded_op(self, "__abs__")
+    else:
+      return handle_op(self, Operations.ABS)
+
   def __bool__(self):
     """
     Implementation for `__bool__` operations on concolic objects.
@@ -434,6 +461,9 @@ def is_arithmetic_op(op: Operations) -> bool:
       op == Operations.RTRUEDIV or \
       op == Operations.FLOORDIV or \
       op == Operations.RFLOORDIV or \
+      op == Operations.MOD or \
+      op == Operations.RMOD or \
+      op == Operations.ABS or \
       op == Operations.GT or \
       op == Operations.GE or \
       op == Operations.LT or \

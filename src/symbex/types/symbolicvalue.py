@@ -209,6 +209,27 @@ class SymbolicValue(Protocol):
     raise NotImplementedError
 
   @abstractmethod
+  def __mod__(self, other):
+    """
+    Base handler for `__mod__` operations on concolic objects.
+    """
+    raise NotImplementedError
+
+  @abstractmethod
+  def __rmod__(self, other):
+    """
+    Base handler for `__rmod__` operations on concolic objects.
+    """
+    raise NotImplementedError
+
+  @abstractmethod
+  def __abs__(self):
+    """
+    Base handler for `__abs__` operations on concolic objects.
+    """
+    raise NotImplementedError
+
+  @abstractmethod
   def __bool__(self):
     """
     Base handler for `__bool__` operations on concolic objects.
